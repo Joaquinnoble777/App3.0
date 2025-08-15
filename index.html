@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestión Simple: Compras, Ventas, Clientes, Ganancias</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f7f7fb; }
+    .card { border: 0; border-radius: 1rem; box-shadow: 0 6px 18px rgba(0,0,0,.06); }
+    .nav-pills .nav-link.active { background: #111827; }
+    .table thead th { background: #f0f2f6; }
+    .small-muted { font-size: .9rem; color: #6b7280; }
+    .badge-stock { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .pointer { cursor: pointer; }
+    .form-section-title{ font-weight: 600; font-size: .95rem; color:#374151; }
+  </style>
+</head>
+<body>
+  <div class="container py-4">
+    <div class="d-flex align-items-center gap-3 flex-wrap mb-3">
+      <h1 class="h3 m-0">Gestión Simple</h1>
+      <span class="small-muted">Compras • Ventas • Clientes • Ganancias (localStorage)</span>
+      <div class="ms-auto d-flex gap-2">
+        <button class="btn btn-sm btn-outline-secondary" id="btnExport">Exportar JSON</button>
+        <label class="btn btn-sm btn-outline-secondary mb-0" for="importFile">Importar JSON</label>
+        <input type="file" id="importFile" accept="application/json" class="d-none" />
+        <button class="btn btn-sm btn-outline-danger" id="btnReset">Reiniciar Datos</button>
+      </div>
+    </div>
+
+    <ul class="nav nav-pills mb-4" id="mainTabs" role="tablist">
+      <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-dashboard" type="button">Dashboard</button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-productos" type="button">Productos</button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-compras" type="button">Compras</button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-ventas" type="button">Ventas</button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-clientes" type="button">Clientes</button></li>
+    </ul>
+
+    <div class="tab-content">
+      <!-- DASHBOARD -->
+      <div class="tab-pane fade show active" id="tab-dashboard">
+        <div class="row g-3">
+          <div class="col-md-3">
+            <div class="card p-3">
+              <div class="small-muted">Gasto total en compras</div>
+              <div class="h4" id="metricGasto">$0</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card p-3">
+              <div class="small-muted">Ingresos por ventas</div>
+              <div class="h4" id="metricIngresos">$0</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card p-3">
+              <div class="small-muted">Ganancia neta</div>
+              <div class="h4" id="metricGanancia">$0</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card p-3">
+              <div class="small-muted">Productos en stock</div>
+              <div class="h4" id="metricItems">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-3 mt-1">
+          <div class="col-lg-6">
+            <div class="card p-3 h-100">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <div class="form-section-title">Top productos vendidos</div>
+                <span class="small-muted" id="sumVentasProd"></span>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>Producto</th>
+                      <th class="text-end">Unidades</th>
+                      <th class="text-end">Ingresos</th>
+                      <th class="text-end">Ganancia</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbTopProductos"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="card p-3 h-100">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <div class="form-section-title">Clientes frecuentes</div>
+                <span class="small-muted" id="sumVentasCli"></span>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>Cliente</th>
+                      <th class="text-end">Compras</th>
+                      <th class="text-end">Unidades</th>
+                      <th class="text-end">Gastado</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbTopClientes"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PRODUCTOS -->
+      <div class="tab-pane fade" id="tab-productos">
+        <div class="row g-3">
+          <div class="col-lg-4">
+            <div class="card p-3">
+              <div class="form-section-title mb-2">Nuevo producto</div>
+              <div class="mb-2">
+                <label class="form-label">Nombre</label>
+                <input type="text" id="pNombre" class="form-control" placeholder="Ej: Botella 500ml" />
+              </div>
+              <div class="mb-2">
+                <label class="form-label">Precio compra por unidad</label>
+                <input type="number" id="pCompra" class="form-control" min="0" step="0.01" />
+              </div>
+              <div class="mb-2">
+                <label class="form-label">Precio venta sugerido</label>
+                <input type="number" id="pVenta" class="form-control" min="0" step="0.01" />
+              </div>
+              <div class="d-grid"><button class="btn btn-dark" id="btnAddProducto">Agregar</button></div>
+            </div>
+          </div>
+          <div class="col-lg-8">
+            <div class="card p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <div class="form-section-title">Inventario</div>
+                <div class="small-muted">Editar precio/stock comprando o vendiendo</div>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Producto</th>
+                      <th class="text-end">Costo promedio</th>
+                      <th class="text-end">Precio venta</th>
+                      <th class="text-end">Stock</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbProductos"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- COMPRAS -->
+      <div class="tab-pane fade" id="tab-compras">
+        <div class="row g-3">
+          <div class="col-lg-4">
+            <div class="card p-3">
+              <div class="form-section-title mb-2">Registrar compra</div>
+              <div class="mb-2">
+                <label class="form-label">Producto</label>
+                <select id="cProducto" class="form-select"></select>
+              </div>
+              <div class="mb-2">
+                <label class="form-label">Costo unitario (opcional)</label>
+                <input type="number" id="cCosto" class="form-control" step="0.01" placeholder="Si difiere del costo actual" />
+              </div>
+              <div class="mb-2">
+                <label class="form-label">Cantidad</label>
+                <input type="number" id="cCantidad" class="form-control" min="1" step="1" />
+              </div>
+              <div class="d-grid"><button class="btn btn-dark" id="btnAddCompra">Agregar compra</button></div>
+            </div>
+          </div>
+          <div class="col-lg-8">
+            <div class="card p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <div class="form-section-title">Historial de compras</div>
+                <span class="small-muted" id="sumCompras"></span>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Producto</th>
+                      <th class="text-end">Costo unit.</th>
+                      <th class="text-end">Cantidad</th>
+                      <th class="text-end">Total</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbCompras"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VENTAS -->
+      <div class="tab-pane fade" id="tab-ventas">
+        <div class="row g-3">
+          <div class="col-lg-4">
+            <div class="card p-3">
+              <div class="form-section-title mb-2">Registrar venta</div>
+              <div class="mb-2">
+                <label class="form-label">Cliente</label>
+                <div class="input-group">
+                  <select id="vCliente" class="form-select"></select>
+                  <button class="btn btn-outline-secondary" id="vAddClienteRapido" title="Agregar cliente rápido">+</button>
+                </div>
+              </div>
+              <div class="mb-2">
+                <label class="form-label">Producto</label>
+                <select id="vProducto" class="form-select"></select>
+              </div>
+              <div class="mb-2">
+                <label class="form-label">Precio de venta por unidad</label>
+                <input type="number" id="vPrecio" class="form-control" step="0.01" />
+                <div class="form-text" id="vInfoCosto">Costo promedio actual: -</div>
+              </div>
+              <div class="mb-2">
+                <label class="form-label">Cantidad</label>
+                <input type="number" id="vCantidad" class="form-control" min="1" step="1" />
+              </div>
+              <div class="d-grid"><button class="btn btn-dark" id="btnAddVenta">Agregar venta</button></div>
+            </div>
+          </div>
+          <div class="col-lg-8">
+            <div class="card p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <div class="form-section-title">Historial de ventas</div>
+                <span class="small-muted" id="sumVentas"></span>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Cliente</th>
+                      <th>Producto</th>
+                      <th class="text-end">Precio</th>
+                      <th class="text-end">Cant.</th>
+                      <th class="text-end">Ingreso</th>
+                      <th class="text-end">Ganancia</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbVentas"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CLIENTES -->
+      <div class="tab-pane fade" id="tab-clientes">
+        <div class="row g-3">
+          <div class="col-lg-4">
+            <div class="card p-3">
+              <div class="form-section-title mb-2">Nuevo cliente</div>
+              <div class="mb-2">
+                <label class="form-label">Nombre</label>
+                <input type="text" id="cliNombre" class="form-control" placeholder="Ej: Juan Pérez" />
+              </div>
+              <div class="mb-2">
+                <label class="form-label">Teléfono (opcional)</label>
+                <input type="text" id="cliTel" class="form-control" />
+              </div>
+              <div class="mb-2">
+                <label class="form-label">Dirección (opcional)</label>
+                <input type="text" id="cliDir" class="form-control" />
+              </div>
+              <div class="d-grid"><button class="btn btn-dark" id="btnAddCliente">Agregar</button></div>
+            </div>
+          </div>
+          <div class="col-lg-8">
+            <div class="card p-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <div class="form-section-title">Listado de clientes</div>
+                <span class="small-muted" id="sumClientes"></span>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Nombre</th>
+                      <th>Teléfono</th>
+                      <th>Dirección</th>
+                      <th class="text-end">Compras</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbClientes"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // ===== Utilidades =====
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+    const fmt = (n) => new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU', maximumFractionDigits: 2 }).format(Number(n||0));
+    const today = () => new Date().toISOString().slice(0,10);
+
+    function uid(prefix='id') { return prefix + '_' + Math.random().toString(36).slice(2,9); }
+
+    const DBKEY = 'gestion_simple_db_v1';
+    const dbDefault = { productos: [], compras: [], ventas: [], clientes: [] };
+    function loadDB(){
+      try { return JSON.parse(localStorage.getItem(DBKEY)) || structuredClone(dbDefault); }
+      catch(e){ return structuredClone(dbDefault); }
+    }
+    function saveDB(){ localStorage.setItem(DBKEY, JSON.stringify(DB)); }
+
+    let DB = loadDB();
+
+    // ===== Modelo =====
+    function addProducto({nombre, costo, precio}){
+      const p = { id: uid('p'), nombre: nombre.trim(), costo: Number(costo)||0, precio: Number(precio)||0, stock: 0 };
+      if(!p.nombre) return alert('Nombre requerido');
+      DB.productos.push(p); saveDB(); renderProductos(); renderCombos(); renderDashboard();
+    }
+
+    function updateCostoPromedio(producto, costoUnitario, cantidad){
+      // costo promedio ponderado
+      const totalCostoActual = producto.costo * producto.stock;
+      const totalNuevo = (Number(costoUnitario)||producto.costo) * Number(cantidad);
+      const nuevoStock = producto.stock + Number(cantidad);
+      producto.costo = nuevoStock > 0 ? (totalCostoActual + totalNuevo) / nuevoStock : producto.costo;
+      producto.stock = nuevoStock;
+    }
+
+    function addCompra({productoId, costoUnit, cantidad}){
+      const prod = DB.productos.find(p=>p.id===productoId);
+      if(!prod) return alert('Producto no encontrado');
+      const cant = Number(cantidad);
+      if(!(cant>0)) return alert('Cantidad inválida');
+      const costo = Number(costoUnit) || prod.costo;
+      updateCostoPromedio(prod, costo, cant);
+      const reg = { id: uid('c'), fecha: today(), productoId, costoUnit: costo, cantidad: cant };
+      DB.compras.push(reg); saveDB();
+      renderCompras(); renderProductos(); renderDashboard(); renderCombos();
+    }
+
+    function addCliente({nombre, telefono, direccion}){
+      const c = { id: uid('cli'), nombre: (nombre||'').trim(), telefono: (telefono||'').trim(), direccion: (direccion||'').trim() };
+      if(!c.nombre) return alert('Nombre requerido');
+      DB.clientes.push(c); saveDB(); renderClientes(); renderCombos();
+    }
+
+    function addVenta({clienteId, productoId, precioUnit, cantidad}){
+      const cli = DB.clientes.find(c=>c.id===clienteId);
+      const prod = DB.productos.find(p=>p.id===productoId);
+      if(!cli) return alert('Cliente no encontrado');
+      if(!prod) return alert('Producto no encontrado');
+      const cant = Number(cantidad);
+      if(!(cant>0)) return alert('Cantidad inválida');
+      if(prod.stock < cant) return alert('No hay stock suficiente');
+      const precio = Number(precioUnit);
+      if(!(precio>=0)) return alert('Precio inválido');
+      // Cálculo de ganancia usando costo promedio a momento de la venta
+      const ingreso = precio * cant;
+      const costoTotal = prod.costo * cant;
+      const ganancia = ingreso - costoTotal;
+      prod.stock -= cant;
+      const reg = { id: uid('v'), fecha: today(), clienteId, productoId, precioUnit: precio, cantidad: cant, ingreso, ganancia, costoUnit: prod.costo };
+      DB.ventas.push(reg); saveDB();
+      renderVentas(); renderProductos(); renderDashboard(); renderCombos();
+    }
+
+    function removeById(array, id){
+      const idx = array.findIndex(x=>x.id===id);
+      if(idx>=0) array.splice(idx,1);
+    }
+
+    // ===== Render =====
+    function renderCombos(){
+      // Productos combos
+      const prodOpts = DB.productos.map(p=>`<option value="${p.id}">${p.nombre} (stock ${p.stock})</option>`).join('');
+      $('#cProducto').innerHTML = prodOpts || '<option value="">No hay productos</option>';
+      $('#vProducto').innerHTML = prodOpts || '<option value="">No hay productos</option>';
+      // Clientes combos
+      const cliOpts = DB.clientes.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('');
+      $('#vCliente').innerHTML = cliOpts || '<option value="">No hay clientes</option>';
+    }
+
+    function renderProductos(){
+      const tbody = $('#tbProductos');
+      tbody.innerHTML = DB.productos.map((p,i)=>`
+        <tr>
+          <td>${i+1}</td>
+          <td>${p.nombre}</td>
+          <td class="text-end">${fmt(p.costo)}</td>
+          <td class="text-end">${fmt(p.precio)}</td>
+          <td class="text-end"><span class="badge text-bg-light badge-stock">${p.stock}</span></td>
+          <td class="text-end">
+            <button class="btn btn-sm btn-outline-secondary me-1" onclick="editProducto('${p.id}')">Editar</button>
+            <button class="btn btn-sm btn-outline-danger" onclick="delProducto('${p.id}')">Eliminar</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderCompras(){
+      const tbody = $('#tbCompras');
+      let total = 0;
+      tbody.innerHTML = DB.compras.slice().reverse().map(c=>{
+        const p = DB.productos.find(x=>x.id===c.productoId);
+        const t = c.costoUnit * c.cantidad; total += t;
+        return `<tr>
+          <td>${c.fecha}</td>
+          <td>${p? p.nombre : '-'}</td>
+          <td class="text-end">${fmt(c.costoUnit)}</td>
+          <td class="text-end">${c.cantidad}</td>
+          <td class="text-end">${fmt(t)}</td>
+          <td class="text-end"><button class="btn btn-sm btn-outline-danger" onclick="delCompra('${c.id}')">Eliminar</button></td>
+        </tr>`;
+      }).join('');
+      $('#sumCompras').textContent = `Total: ${fmt(total)}`;
+    }
+
+    function renderVentas(){
+      const tbody = $('#tbVentas');
+      let ingresoT=0, ganT=0, cantT=0;
+      tbody.innerHTML = DB.ventas.slice().reverse().map(v=>{
+        const c = DB.clientes.find(x=>x.id===v.clienteId);
+        const p = DB.productos.find(x=>x.id===v.productoId);
+        ingresoT += v.ingreso; ganT += v.ganancia; cantT += v.cantidad;
+        return `<tr>
+          <td>${v.fecha}</td>
+          <td>${c? c.nombre : '-'}</td>
+          <td>${p? p.nombre : '-'}</td>
+          <td class="text-end">${fmt(v.precioUnit)}</td>
+          <td class="text-end">${v.cantidad}</td>
+          <td class="text-end">${fmt(v.ingreso)}</td>
+          <td class="text-end">${fmt(v.ganancia)}</td>
+          <td class="text-end"><button class="btn btn-sm btn-outline-danger" onclick="delVenta('${v.id}')">Eliminar</button></td>
+        </tr>`;
+      }).join('');
+      $('#sumVentas').textContent = `Ingresos: ${fmt(ingresoT)} • Ganancia: ${fmt(ganT)} • Unid.: ${cantT}`;
+    }
+
+    function renderClientes(){
+      const tbody = $('#tbClientes');
+      tbody.innerHTML = DB.clientes.map((c,i)=>{
+        // Resumen por cliente
+        const ventas = DB.ventas.filter(v=>v.clienteId===c.id);
+        const compras = ventas.length;
+        return `<tr>
+          <td>${i+1}</td>
+          <td>${c.nombre}</td>
+          <td>${c.telefono||''}</td>
+          <td>${c.direccion||''}</td>
+          <td class="text-end">${compras}</td>
+          <td class="text-end">
+            <button class="btn btn-sm btn-outline-secondary me-1" onclick="editCliente('${c.id}')">Editar</button>
+            <button class="btn btn-sm btn-outline-danger" onclick="delCliente('${c.id}')">Eliminar</button>
+          </td>
+        </tr>`;
+      }).join('');
+      $('#sumClientes').textContent = `${DB.clientes.length} clientes`;
+    }
+
+    function renderDashboard(){
+      const gasto = DB.compras.reduce((s,c)=> s + c.costoUnit*c.cantidad, 0);
+      const ingresos = DB.ventas.reduce((s,v)=> s + v.ingreso, 0);
+      const ganancia = DB.ventas.reduce((s,v)=> s + v.ganancia, 0);
+      const items = DB.productos.reduce((s,p)=> s + p.stock, 0);
+      $('#metricGasto').textContent = fmt(gasto);
+      $('#metricIngresos').textContent = fmt(ingresos);
+      $('#metricGanancia').textContent = fmt(ganancia);
+      $('#metricItems').textContent = items;
+
+      // Top productos
+      const mapaProd = {};
+      DB.ventas.forEach(v=>{
+        mapaProd[v.productoId] = mapaProd[v.productoId] || { unidades:0, ingresos:0, ganancia:0 };
+        mapaProd[v.productoId].unidades += v.cantidad;
+        mapaProd[v.productoId].ingresos += v.ingreso;
+        mapaProd[v.productoId].ganancia += v.ganancia;
+      });
+      const arrProd = Object.entries(mapaProd).map(([pid,stats])=>({
+        nombre: (DB.productos.find(p=>p.id===pid)||{}).nombre || '-',
+        ...stats
+      })).sort((a,b)=> b.unidades - a.unidades);
+      $('#tbTopProductos').innerHTML = arrProd.map(r=>`
+        <tr>
+          <td>${r.nombre}</td>
+          <td class="text-end">${r.unidades}</td>
+          <td class="text-end">${fmt(r.ingresos)}</td>
+          <td class="text-end">${fmt(r.ganancia)}</td>
+        </tr>
+      `).join('');
+      $('#sumVentasProd').textContent = `${arrProd.length} productos con ventas`;
+
+      // Top clientes
+      const mapaCli = {};
+      DB.ventas.forEach(v=>{
+        mapaCli[v.clienteId] = mapaCli[v.clienteId] || { compras:0, unidades:0, gastado:0 };
+        mapaCli[v.clienteId].compras += 1;
+        mapaCli[v.clienteId].unidades += v.cantidad;
+        mapaCli[v.clienteId].gastado += v.ingreso;
+      });
+      const arrCli = Object.entries(mapaCli).map(([cid,stats])=>({
+        nombre: (DB.clientes.find(c=>c.id===cid)||{}).nombre || '-',
+        ...stats
+      })).sort((a,b)=> b.gastado - a.gastado);
+      $('#tbTopClientes').innerHTML = arrCli.map(r=>`
+        <tr>
+          <td>${r.nombre}</td>
+          <td class="text-end">${r.compras}</td>
+          <td class="text-end">${r.unidades}</td>
+          <td class="text-end">${fmt(r.gastado)}</td>
+        </tr>
+      `).join('');
+      $('#sumVentasCli').textContent = `${arrCli.length} clientes con compras`;
+    }
+
+    // ===== Acciones UI =====
+    $('#btnAddProducto').addEventListener('click', ()=>{
+      addProducto({ nombre: $('#pNombre').value, costo: $('#pCompra').value, precio: $('#pVenta').value });
+      $('#pNombre').value=''; $('#pCompra').value=''; $('#pVenta').value='';
+    });
+
+    $('#btnAddCompra').addEventListener('click', ()=>{
+      addCompra({ productoId: $('#cProducto').value, costoUnit: $('#cCosto').value, cantidad: $('#cCantidad').value });
+      $('#cCosto').value=''; $('#cCantidad').value='';
+    });
+
+    $('#btnAddCliente').addEventListener('click', ()=>{
+      addCliente({ nombre: $('#cliNombre').value, telefono: $('#cliTel').value, direccion: $('#cliDir').value });
+      $('#cliNombre').value=''; $('#cliTel').value=''; $('#cliDir').value='';
+    });
+
+    $('#vAddClienteRapido').addEventListener('click', ()=>{
+      const nombre = prompt('Nombre del nuevo cliente:');
+      if(nombre){ addCliente({ nombre }); $('#vCliente').value = DB.clientes.at(-1).id; }
+    });
+
+    $('#vProducto').addEventListener('change', ()=>{
+      const p = DB.productos.find(x=>x.id === $('#vProducto').value);
+      if(p){ $('#vPrecio').value = p.precio; $('#vInfoCosto').textContent = `Costo promedio actual: ${fmt(p.costo)} • Stock: ${p.stock}`; }
+      else { $('#vPrecio').value=''; $('#vInfoCosto').textContent='Costo promedio actual: -'; }
+    });
+
+    $('#btnAddVenta').addEventListener('click', ()=>{
+      addVenta({ clienteId: $('#vCliente').value, productoId: $('#vProducto').value, precioUnit: $('#vPrecio').value, cantidad: $('#vCantidad').value });
+      $('#vCantidad').value='';
+    });
+
+    // Edición / Eliminación
+    window.editProducto = function(id){
+      const p = DB.productos.find(x=>x.id===id); if(!p) return;
+      const nombre = prompt('Nombre', p.nombre); if(!nombre) return;
+      const costo = Number(prompt('Costo promedio (informativo, se recalcula con compras)', p.costo)) || p.costo;
+      const precio = Number(prompt('Precio de venta sugerido', p.precio)) || p.precio;
+      p.nombre = nombre.trim(); p.costo = costo; p.precio = precio; saveDB(); renderProductos(); renderCombos(); renderDashboard();
+    }
+    window.delProducto = function(id){
+      if(!confirm('Eliminar producto? También se quitará de combos, no borra historial.')) return;
+      removeById(DB.productos, id); saveDB(); renderProductos(); renderCombos(); renderDashboard();
+    }
+
+    window.delCompra = function(id){
+      const reg = DB.compras.find(x=>x.id===id); if(!reg) return;
+      const prod = DB.productos.find(p=>p.id===reg.productoId);
+      if(!confirm('Eliminar compra? Se revertirá stock (aprox).')) return;
+      // Revertimos stock de forma simple y recalculamos costo promedio aproximado
+      if(prod){
+        // quitar cantidad del stock y recalcular costo promedio aproximado por simplicidad
+        prod.stock = Math.max(0, prod.stock - reg.cantidad);
+        // recalcular costo promedio bruto desde todas las compras restantes
+        const comprasProd = DB.compras.filter(c=>c.id!==id && c.productoId===prod.id);
+        const totalCant = comprasProd.reduce((s,c)=>s+c.cantidad,0);
+        const totalCosto = comprasProd.reduce((s,c)=>s+c.costoUnit*c.cantidad,0);
+        if(totalCant>0){ prod.costo = totalCosto/totalCant; } else { prod.costo = 0; }
+      }
+      removeById(DB.compras, id); saveDB(); renderCompras(); renderProductos(); renderDashboard(); renderCombos();
+    }
+
+    window.editCliente = function(id){
+      const c = DB.clientes.find(x=>x.id===id); if(!c) return;
+      const nombre = prompt('Nombre', c.nombre); if(!nombre) return;
+      const tel = prompt('Teléfono', c.telefono||'')||'';
+      const dir = prompt('Dirección', c.direccion||'')||'';
+      c.nombre = nombre.trim(); c.telefono = tel.trim(); c.direccion = dir.trim(); saveDB(); renderClientes(); renderCombos();
+    }
+    window.delCliente = function(id){
+      if(!confirm('Eliminar cliente? (No se borran ventas históricas)')) return;
+      removeById(DB.clientes, id); saveDB(); renderClientes(); renderCombos();
+    }
+
+    window.delVenta = function(id){
+      const reg = DB.ventas.find(x=>x.id===id); if(!reg) return;
+      if(!confirm('Eliminar venta? Se devolverá stock.')) return;
+      const prod = DB.productos.find(p=>p.id===reg.productoId);
+      if(prod){ prod.stock += reg.cantidad; }
+      removeById(DB.ventas, id); saveDB(); renderVentas(); renderProductos(); renderDashboard();
+    }
+
+    // Export / Import / Reset
+    $('#btnExport').addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify(DB,null,2)], {type:'application/json'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `gestion-simple-${today()}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    $('#importFile').addEventListener('change', (e)=>{
+      const file = e.target.files[0]; if(!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev)=>{
+        try{
+          const obj = JSON.parse(ev.target.result);
+          if(obj && obj.productos && obj.compras && obj.ventas && obj.clientes){
+            DB = obj; saveDB(); fullRender(); alert('Datos importados');
+          } else { alert('Archivo inválido'); }
+        } catch(err){ alert('No se pudo leer el archivo'); }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    $('#btnReset').addEventListener('click', ()=>{
+      if(!confirm('Esto borrará todos los datos guardados en este navegador.')) return;
+      DB = structuredClone(dbDefault); saveDB(); fullRender();
+    });
+
+    function fullRender(){ renderProductos(); renderCompras(); renderVentas(); renderClientes(); renderDashboard(); renderCombos(); $('button[data-bs-target="#tab-dashboard"]').click(); }
+
+    // Init
+    fullRender();
+  </script>
+</body>
+</html>
