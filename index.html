@@ -15,6 +15,43 @@
     .pointer { cursor: pointer; }
     .form-section-title{ font-weight: 600; font-size: .95rem; color:#374151; }
   </style>
+
+  <script>
+  // Crear el manifest dinámicamente
+  const manifest = {
+    "name": "Gestión Simple",
+    "short_name": "GestiónSimple",
+    "start_url": "/index.html",
+    "display": "standalone",
+    "background_color": "#ffffff",
+    "theme_color": "#4CAF50",
+    "icons": [
+      {
+        "src": "/icons/icon-192.png",
+        "sizes": "192x192",
+        "type": "image/png"
+      },
+      {
+        "src": "/icons/icon-512.png",
+        "sizes": "512x512",
+        "type": "image/png"
+      }
+    ]
+  };
+
+  // Convertir el JSON a Blob y crear un URL
+  const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+  const manifestURL = URL.createObjectURL(blob);
+
+  // Crear el link al manifest y agregarlo al head
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  link.href = manifestURL;
+  document.head.appendChild(link);
+
+  console.log('Manifest cargado dinámicamente');
+</script>
+
 </head>
 <body>
   <div class="container py-4">
